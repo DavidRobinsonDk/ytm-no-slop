@@ -1,2 +1,2 @@
 #!/bin/sh
-yarn compile && npx lint-staged
+yarn compile && yarn lint-staged
