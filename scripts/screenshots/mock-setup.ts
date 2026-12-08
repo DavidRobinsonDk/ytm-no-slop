@@ -19,6 +19,12 @@ const mockData = {
     { title: 'Heart on My Sleeve', artist: 'Ghostwriter', timestamp: now - 5000, reason: '' },
     { title: "Winter's Cold", artist: 'Drake AI', timestamp: now - 180000, reason: '' },
     { title: 'Heart on My Sleeve', artist: 'Ghostwriter', timestamp: now - 3600000, reason: '' },
+    {
+      title: 'Synthetic Sunrise',
+      artist: 'Example Artist',
+      timestamp: now - 7200000,
+      reason: { type: 'matched_youtube_ai_label', videoId: 'aaaaaaaaaaa', source: 'blocklist' },
+    },
   ],
 };
 

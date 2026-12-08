@@ -31,6 +31,7 @@ export enum MessageType {
   ADD_ITEM = 'ADD_ITEM',
   REMOVE_ITEM = 'REMOVE_ITEM',
   REFRESH_AI_DB = 'REFRESH_AI_DB',
+  CHECK_YOUTUBE_AI_LABEL = 'CHECK_YOUTUBE_AI_LABEL',
 }
 
 export interface CheckSongRequest {
@@ -39,6 +40,14 @@ export interface CheckSongRequest {
   artistName: string;
   artistId: string | null;
   canonicalArtistId: string | null;
+}
+
+export interface CheckYouTubeAiLabelRequest {
+  type: MessageType.CHECK_YOUTUBE_AI_LABEL;
+  videoId: string;
+  /** The title and artist YouTube Music shows for it, to confirm the pairing. */
+  title: string;
+  artistName: string;
 }
 
 export enum SkipSource {
@@ -67,7 +76,13 @@ export interface MatchedSong {
   source: SkipSource;
 }
 
-export type SkipReason = MatchedKeyword | MatchedArtist | MatchedSong;
+export interface MatchedYouTubeAiLabel {
+  type: 'matched_youtube_ai_label';
+  videoId: string;
+  source: SkipSource.BLOCKLIST; // Can't be manual.
+}
+
+export type SkipReason = MatchedKeyword | MatchedArtist | MatchedSong | MatchedYouTubeAiLabel;
 
 export interface CheckSongResponse {
   reason?: SkipReason;
@@ -103,6 +118,7 @@ export interface RefreshAiDbRequest {
 
 export type Message =
   | CheckSongRequest
+  | CheckYouTubeAiLabelRequest
   | BlockArtistRequest
   | BlockSongRequest
   | AddItemRequest

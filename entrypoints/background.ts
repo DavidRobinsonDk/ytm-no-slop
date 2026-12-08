@@ -18,6 +18,8 @@ import {
   STORAGE_KEY_SONGS,
   STORAGE_KEY_ARTISTS,
 } from '@/utils/constants';
+import { trackMatches } from '@/utils/youtube-ai-label';
+import { createYouTubeAiLabelLookup } from '@/utils/youtube-ai-label-lookup';
 
 const GITHUB_URL =
   'https://raw.githubusercontent.com/xoundbyte/soul-over-ai/refs/heads/main/dist/artists.json';
@@ -28,6 +30,11 @@ export default defineBackground(() => {
   let blockedArtistIds: Set<string> = new Set();
   let blockedArtistNames: Set<string> = new Set();
   let isAutoSkipEnabled = true;
+  const lookUpYouTubeAiLabel = createYouTubeAiLabelLookup({
+    fetch: globalThis.fetch.bind(globalThis),
+    store: storage,
+    now: Date.now,
+  });
 
   async function updateBlockList() {
     console.debug('Updating Block List in Background');
@@ -212,6 +219,33 @@ export default defineBackground(() => {
     return {};
   }
 
+  // Separate from checkSong: the content script only asks once the track has settled, see
+  // utils/settled-video-id.ts.
+  async function checkYouTubeAiLabel(
+    videoId: string,
+    title: string,
+    artistName: string,
+  ): Promise<CheckSongResponse> {
+    if (!isAutoSkipEnabled || !/^[\w-]{11}$/.test(videoId)) {
+      return {};
+    }
+    const result = await lookUpYouTubeAiLabel(videoId);
+    if (!result.labelled) {
+      return {};
+    }
+    // A last guard against pairing a video ID with the wrong track: the video's title and channel
+    // on youtube.com must match the title and artist YouTube Music shows.
+    if (!trackMatches({ title, artist: artistName }, result)) {
+      console.debug(
+        '[ytm-no-slop] Labelled video, but it does not match the playing track',
+        videoId,
+      );
+      return {};
+    }
+    blinkIcon();
+    return { reason: { type: 'matched_youtube_ai_label', videoId, source: SkipSource.BLOCKLIST } };
+  }
+
   const getDisplayText = (item: string | BlockedSong | BlockedArtist) => {
     if (typeof item === 'string') return item;
     if ('title' in item) return `${item.artist || 'Unknown'} - ${item.title}`;
@@ -226,6 +260,9 @@ export default defineBackground(() => {
       switch (msg.type) {
         case MessageType.CHECK_SONG:
           return checkSong(msg.title, msg.artistName, msg.artistId, msg.canonicalArtistId);
+
+        case MessageType.CHECK_YOUTUBE_AI_LABEL:
+          return checkYouTubeAiLabel(msg.videoId, msg.title, msg.artistName);
 
         case MessageType.REFRESH_AI_DB:
           await fetchAndCacheRemote();

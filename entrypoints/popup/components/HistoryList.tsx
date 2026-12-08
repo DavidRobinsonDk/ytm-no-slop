@@ -44,6 +44,8 @@ const formatVerboseReason = (reason: SkipReason | string): string => {
       } else {
         return `Blocked by artist “${reason.artistName}”${manually}`;
       }
+    case 'matched_youtube_ai_label':
+      return `Blocked by YouTube AI label (video ID: ${reason.videoId})`;
   }
 };
 

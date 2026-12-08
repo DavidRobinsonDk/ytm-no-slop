@@ -1,6 +1,7 @@
 import {
   type CheckSongResponse,
   type CheckSongRequest,
+  type CheckYouTubeAiLabelRequest,
   type BlockArtistRequest,
   type BlockSongRequest,
   MessageType,
@@ -8,6 +9,7 @@ import {
   SkipSource,
 } from '@/utils/types';
 import { STORAGE_KEY_AUTO_SKIP, STORAGE_KEY_HISTORY, HISTORY_LIMIT } from '@/utils/constants';
+import { createSettledVideoId } from '@/utils/settled-video-id';
 
 type SongInfo = {
   title: string;
@@ -17,6 +19,16 @@ type SongInfo = {
 };
 
 let lastCheckedIdentifier = '';
+
+// YouTube AI label check: polled, because the page URL can change without a player-bar mutation.
+const LABEL_POLL_MS = 500;
+const LABEL_SETTLE_MS = 1500;
+const settledVideoId = createSettledVideoId(LABEL_SETTLE_MS);
+let labelCheckInFlight = false;
+
+// The last skip started, so a list match and a label match for the same track skip it only once.
+const SKIP_DEDUPE_MS = 10_000;
+let lastSkip: { title: string; artistName: string; at: number } | null = null;
 
 function simulateClick(element: Element) {
   ['mousedown', 'mouseup', 'click'].forEach((eventType) => {
@@ -233,6 +245,12 @@ function addToHistory(title: string, artist: string, reason: SkipReason) {
   });
 }
 
+/** The playing track's video ID, from the page URL (`watch?v=…`), if it looks like one. */
+function getVideoId(): string | null {
+  const id = new URLSearchParams(location.search).get('v');
+  return id && /^[\w-]{11}$/.test(id) ? id : null;
+}
+
 function formatReason(reason: SkipReason): string {
   const manually = reason.source === SkipSource.MANUAL ? ' (manually)' : '';
   switch (reason.type) {
@@ -241,14 +259,34 @@ function formatReason(reason: SkipReason): string {
     case 'matched_song':
       return `Blocked song “${reason.title}”${manually}`;
     case 'matched_artist':
-      return `Blocked artist “${reason.artistName}${manually}”`;
+      return `Blocked artist “${reason.artistName}”${manually}`;
+    case 'matched_youtube_ai_label':
+      return `YouTube AI label`;
     default:
       return `Blocked`;
   }
 }
 
 function performDownvoteAndSkip(songTitle: string, artistName: string, reason: SkipReason) {
-  showToast(`Skipped “${songTitle}“`, formatReason(reason));
+  // The check can take a few seconds (YouTube AI label lookup). If the track changed meanwhile,
+  // don't report a skip that won't happen.
+  if (getSongInfo()?.title !== songTitle) {
+    console.debug(`[YTM No Slop] Not skipping "${songTitle}": the track changed during the check.`);
+    return;
+  }
+  // Manual blocks (the Artist and Song buttons) always go through.
+  const automatic = reason.source !== SkipSource.MANUAL;
+  if (
+    automatic &&
+    lastSkip?.title === songTitle &&
+    lastSkip.artistName === artistName &&
+    Date.now() - lastSkip.at < SKIP_DEDUPE_MS
+  ) {
+    console.debug(`[YTM No Slop] Already skipping "${songTitle}".`);
+    return;
+  }
+  lastSkip = { title: songTitle, artistName, at: Date.now() };
+  showToast(`Skipped “${songTitle}”`, formatReason(reason));
 
   addToHistory(songTitle, artistName, reason);
 
@@ -345,6 +383,43 @@ async function checkAndSkip() {
     console.error('RPC Failed', e);
     // Reset identifier on failure so we can retry.
     lastCheckedIdentifier = '';
+  }
+}
+
+async function isAutoSkipEnabled(): Promise<boolean> {
+  return (await storage.getItem<boolean>(STORAGE_KEY_AUTO_SKIP)) ?? true;
+}
+
+/** Asks the background script about YouTube's AI label once the playing track has settled. */
+async function pollYouTubeAiLabel() {
+  const song = getSongInfo();
+  settledVideoId.observe(song?.title ?? '', getVideoId(), Date.now());
+  const videoId = settledVideoId.due(Date.now());
+  if (!song || !videoId || labelCheckInFlight) return;
+
+  labelCheckInFlight = true;
+  try {
+    // While Auto-skip is off the ID isn't marked done, so turning it back on checks this track.
+    if (!(await isAutoSkipEnabled())) return;
+    // Marked done before asking, so a failure (for example right after an extension update) costs
+    // one missed check for this track instead of a retry every poll.
+    settledVideoId.done(videoId);
+    const request: CheckYouTubeAiLabelRequest = {
+      type: MessageType.CHECK_YOUTUBE_AI_LABEL,
+      videoId,
+      title: song.title,
+      artistName: song.artistName,
+    };
+    const response: CheckSongResponse = await browser.runtime.sendMessage(request);
+    // The lookup can take seconds: only act if the same video is still playing and Auto-skip is
+    // still on.
+    if (response.reason && getVideoId() === videoId && (await isAutoSkipEnabled())) {
+      performDownvoteAndSkip(song.title, song.artistName, response.reason);
+    }
+  } catch (e) {
+    console.debug('[YTM No Slop] YouTube AI label check failed', e);
+  } finally {
+    labelCheckInFlight = false;
   }
 }
 
@@ -478,6 +553,7 @@ function init() {
       injectButtons();
       checkAndSkip();
       playerBarObserver.observe(playerBar, { subtree: true, childList: true, attributes: true });
+      setInterval(() => void pollYouTubeAiLabel(), LABEL_POLL_MS);
 
       const titleNode = document.querySelector('ytmusic-player-bar .title');
       if (titleNode) {

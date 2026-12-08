@@ -25,6 +25,7 @@ export default defineConfig({
     permissions: ['storage', 'alarms'],
     host_permissions: [
       'https://music.youtube.com/*',
+      'https://www.youtube.com/*',
       'https://raw.githubusercontent.com/xoundbyte/soul-over-ai/*',
     ],
     browser_specific_settings: {
