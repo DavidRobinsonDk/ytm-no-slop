@@ -82,8 +82,16 @@ run that step with Node 24: `fnm exec --using 24.18.0 …`. CI runs Node 24, so 
   kept: the committed ones in `.github/` were restored.
 - `flake.nix`: `nodejs_20` → `nodejs_24`. Puppeteer 26 requires Node `>=22.12.0`, and yarn 1 refuses to
   install it on Node 20, so CI (`nix develop --command yarn install`) would fail. Node 20 has been EOL since
-  April 2026. The pinned nixpkgs (2026-01-26) has `nodejs_24`. Not tested here (no Nix on this machine):
-  the next `ci: build` commit or `v*` tag will show whether it works.
+  April 2026. The pinned nixpkgs (2026-01-26) has `nodejs_24`.
+- Tested the CI steps locally in the `nixos/nix` container (Nix 2.36), on a fresh clone of `afd704d`.
+  Nix does not run on Windows, so Podman ran the container directly in its WSL machine
+  (`wsl -d podman-machine-default -- podman run …`). The dev shell gives Node 24.13.0, yarn 1.22.22,
+  jq 1.8.1, FFmpeg 8.0.1 and Chromium 144. `yarn install` passes and leaves `yarn.lock` unchanged.
+  `zip:chrome` and `zip:firefox` (run in parallel, as in CI) both build their zips, and `tsc` passes.
+  Not covered: the GitHub release and AMO submit steps.
+- Open detail: in the Nix shell, Puppeteer downloads no browser and uses Nix's Chromium 144 through
+  `PUPPETEER_EXECUTABLE_PATH`, while Puppeteer 26 targets Chrome 158. CI never runs `yarn screenshots`, but
+  running it in the Nix shell may hit protocol differences. Not tested.
 - `tsc`, ESLint (one existing warning) and both browser builds pass. OSV: 3 packages left (item 3).
 
 ### Local toolchain set up on Windows (2026-12-08)
