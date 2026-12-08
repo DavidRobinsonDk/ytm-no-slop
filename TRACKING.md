@@ -34,22 +34,19 @@ These are functional and housekeeping issues, not security issues.
 
 ### 3. Remaining dependency advisories (build tools only)
 
-After the lockfile refresh (see Done), 8 packages still have open OSV advisories. Fixing them needs a new
-major version, or no fix has been published yet. None of them ship in the extension.
+After the lockfile refresh and the Puppeteer 26 upgrade (see Done), 3 packages still have open OSV
+advisories. Fixing them needs a new major version, or no fix has been published yet. None of them ship in the
+extension.
 
-| Package             | Pulled in by                                                       | Worst    | Needs                               |
-| ------------------- | ------------------------------------------------------------------ | -------- | ----------------------------------- |
-| `adm-zip@0.5.18`    | `web-ext` → `firefox-profile`                                      | High     | 0.6.x (one advisory has no fix yet) |
-| `basic-ftp@5.3.1`   | `puppeteer` → `get-uri`                                            | High     | 6.x                                 |
-| `extract-zip@2.0.1` | `puppeteer` → `@puppeteer/browsers`                                | High     | no fix published                    |
-| `zod@3.25.76`       | `puppeteer` → `chromium-bidi`, `wxt` → `publish-browser-extension` | High     | 4.x                                 |
-| `uuid@8.3.2`        | `web-ext` → `node-notifier`                                        | Moderate | 11.x+                               |
-| `esbuild@0.27.7`    | `tsx`, `vite`, `wxt`                                               | Low      | 0.28.x                              |
+| Package          | Pulled in by                  | Worst    | Needs                               |
+| ---------------- | ----------------------------- | -------- | ----------------------------------- |
+| `adm-zip@0.5.18` | `web-ext` → `firefox-profile` | High     | 0.6.x (one advisory has no fix yet) |
+| `uuid@8.3.2`     | `web-ext` → `node-notifier`   | Moderate | 11.x+                               |
+| `esbuild@0.27.7` | `tsx`, `vite`, `wxt`          | Low      | 0.28.x                              |
 
-Most of these clear up when the parent tools move to their next major version. Candidates for later:
+These should clear up when the parent tools move to their next major version. Candidates for later:
 
 - `web-ext` 10
-- `puppeteer` 26
 - `wxt` 0.21
 - `vite` 8 (currently held back by `resolutions`, see Done)
 - `typescript` 7, `eslint` 10 and `solid-js` 2
@@ -62,24 +59,32 @@ Do them one at a time, starting with `wxt`.
 linter flags it as `UNSAFE_VAR_ASSIGNMENT`, and AMO review may ask about it. Building the SVG and label with
 DOM APIs would clear the warning.
 
-### 5. Puppeteer can't unpack its browsers on Node 26
+### 5. `yauzl` 2 can silently stop unzipping on Node 26
 
-On Node 26, `extract-zip@2.0.1` (through `yauzl` 2.x) stops partway through a zip, and Node exits with code 0
-and no error. Puppeteer's browser download therefore leaves `~/.cache/puppeteer/chrome*/win64-*` half-unpacked
-(no `chrome.exe`). Its install step and `puppeteer browsers install` appear to succeed, and launching later
-fails with "Could not find Chrome". The same zip unpacks fine on Node 24.
-
-- **Workaround used (2026-12-08):** delete the half-unpacked `chrome` and `chrome-headless-shell` folders, then
-  run the install with Node 24 through fnm:
-  `fnm exec --using 24.18.0 node node_modules/puppeteer/install.mjs`.
-  Launching Chrome afterwards works on Node 26.
-- **Needs redoing** whenever a Puppeteer upgrade moves to a new Chrome version.
-- **Real fix:** a Puppeteer release that drops `extract-zip`/`yauzl` 2 (also listed in item 3), or a project
-  Node pin to 24 (for example `.node-version`, which fnm picks up).
-- `addons-linter` (used by `web-ext`) also depends on `yauzl@2.10.0`. `web-ext lint` on the unpacked
-  `.output/firefox-mv2` folder works, but anything that reads a packed `.zip` on Node 26 may hit the same bug.
+On Node 26, `yauzl` 2.x stops partway through a zip, and Node exits with code 0 and no error. This broke
+Puppeteer's browser download until the upgrade to Puppeteer 26 (see Done). `addons-linter` (used by `web-ext`)
+still pins `yauzl@2.10.0`. `web-ext lint` on the unpacked `.output/firefox-mv2` folder works, but anything
+that reads a packed `.zip` on Node 26 (for example linting or signing the zip) may hit the same bug. If it does,
+run that step with Node 24: `fnm exec --using 24.18.0 …`. CI runs Node 24, so it is not affected.
 
 ## Done
+
+### Puppeteer 24 → 26 (2026-12-08)
+
+- `puppeteer` `^24.36.0` → `^26.0.0`. It now uses `@puppeteer/browsers` 3.3.1, which no longer depends on
+  `extract-zip` or the proxy agents. That fixes the Node 26 unzip bug (item 5) and removes the `extract-zip`,
+  `basic-ftp` and `zod` 3 advisories.
+- Browsers reinstalled on Node 26 with no workaround: Chrome 158.0.8127.91 and chrome-headless-shell.
+  The old Chrome 148 cache was deleted.
+- `scripts/generate-screenshots.ts` started Vite with `spawn('npx', …)`, which fails on Windows with
+  `ENOENT`. It now runs `node_modules/vite/bin/vite.js` with `process.execPath`.
+- `yarn screenshots` runs end to end on Windows. The screenshots render correctly. The new GIFs were not
+  kept: the committed ones in `.github/` were restored.
+- `flake.nix`: `nodejs_20` → `nodejs_24`. Puppeteer 26 requires Node `>=22.12.0`, and yarn 1 refuses to
+  install it on Node 20, so CI (`nix develop --command yarn install`) would fail. Node 20 has been EOL since
+  April 2026. The pinned nixpkgs (2026-01-26) has `nodejs_24`. Not tested here (no Nix on this machine):
+  the next `ci: build` commit or `v*` tag will show whether it works.
+- `tsc`, ESLint (one existing warning) and both browser builds pass. OSV: 3 packages left (item 3).
 
 ### Local toolchain set up on Windows (2026-12-08)
 
@@ -89,7 +94,8 @@ fails with "Could not find Chrome". The same zip unpacks fine on Node 24.
   `MODULE_NOT_FOUND`.
 - Installed jq 1.8.2 (needed by the pre-push tag check). Updated FFmpeg 7.1.1 → 9.0.2 and npm 11.21.3 → 12.2.3.
   Node 26.14.0 is the current LTS.
-- Installed Puppeteer's Chrome 148.0.7778.97 and chrome-headless-shell, using the Node 24 workaround in item 5.
+- Installed Puppeteer's Chrome 148.0.7778.97 and chrome-headless-shell, using Node 24 to get around the unzip
+  bug in item 5. Replaced by Chrome 158 after the Puppeteer 26 upgrade.
 
 ### Lockfile refresh within current major versions (2026-12-08)
 

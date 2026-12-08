@@ -12,9 +12,13 @@ const GITHUB_DIR = path.resolve(__dirname, '../.github');
 
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 
+// Run Vite's entry script with the current Node binary rather than through `npx`:
+// spawning `npx` fails on Windows (it is a .cmd file, which needs a shell).
+const VITE_BIN = path.resolve(__dirname, '../node_modules/vite/bin/vite.js');
+
 const viteProcess = spawn(
-  'npx',
-  ['vite', 'serve', 'scripts/screenshots', '--config', 'scripts/screenshots/vite.config.ts'],
+  process.execPath,
+  [VITE_BIN, 'serve', 'scripts/screenshots', '--config', 'scripts/screenshots/vite.config.ts'],
   {
     stdio: 'pipe',
   },
