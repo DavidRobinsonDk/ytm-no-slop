@@ -39,7 +39,7 @@ export default defineBackground(() => {
     const timestamp = await storage.getItem<number>(STORAGE_KEY_AI_DB_TIMESTAMP);
     const now = Date.now();
 
-    let remoteIds = new Set<string>();
+    let remoteIds: Set<string>;
     if (cached && timestamp && Array.isArray(cached) && now - timestamp < CACHE_DURATION_MS) {
       remoteIds = new Set(cached.map((item) => item.id).filter((id): id is string => id !== null));
     } else {
