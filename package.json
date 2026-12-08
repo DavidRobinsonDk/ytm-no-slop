@@ -14,6 +14,7 @@
     "zip:firefox": "wxt zip -b firefox",
     "sign:firefox": "yarn zip:firefox && web-ext sign --source-dir .output/firefox-mv2 --upload-source-code .output/*-sources.zip --channel listed --amo-metadata firefox-amo-metadata.json",
     "compile": "tsc --noEmit",
+    "test": "tsx --test utils/__tests__/*.test.ts",
     "postinstall": "wxt prepare && yarn icons",
     "screenshots": "tsx scripts/generate-screenshots.ts",
     "prepare": "husky"

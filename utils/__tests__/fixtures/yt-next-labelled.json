@@ -1,0 +1,74 @@
+{
+  "contents": {
+    "twoColumnWatchNextResults": {
+      "results": {
+        "results": {
+          "contents": [
+            {
+              "videoPrimaryInfoRenderer": {
+                "title": {
+                  "runs": [
+                    {
+                      "text": "Example track"
+                    }
+                  ]
+                },
+                "badges": [
+                  {
+                    "metadataBadgeRenderer": {
+                      "icon": {
+                        "iconType": "INFO"
+                      },
+                      "style": "BADGE_STYLE_TYPE_SIMPLE",
+                      "label": "AI",
+                      "accessibilityData": {
+                        "label": "AI: Content was made with AI"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "videoSecondaryInfoRenderer": {
+                "owner": {
+                  "videoOwnerRenderer": {
+                    "title": {
+                      "runs": [
+                        {
+                          "text": "Example Artist - Topic"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "engagementPanels": [
+    {
+      "engagementPanelSectionListRenderer": {
+        "content": {
+          "structuredDescriptionContentRenderer": {
+            "items": [
+              {
+                "howThisWasMadeSectionViewModel": {
+                  "sectionTitle": {
+                    "content": "How this content was made"
+                  },
+                  "bodyHeader": {
+                    "content": "Made with AI"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

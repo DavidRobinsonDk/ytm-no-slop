@@ -1,0 +1,31 @@
+{
+  "contents": {
+    "twoColumnWatchNextResults": {
+      "results": {
+        "results": {
+          "contents": [
+            { "videoPrimaryInfoRenderer": { "title": { "runs": [{ "text": "Example clip" }] } } }
+          ]
+        }
+      }
+    }
+  },
+  "engagementPanels": [
+    {
+      "engagementPanelSectionListRenderer": {
+        "content": {
+          "structuredDescriptionContentRenderer": {
+            "items": [
+              {
+                "howThisWasMadeSectionViewModel": {
+                  "sectionTitle": { "content": "How this content was made" },
+                  "bodyHeader": { "content": "Captured with a camera" }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
