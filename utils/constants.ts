@@ -22,3 +22,13 @@ export const STORAGE_KEY_AUTO_SKIP = 'sync:autoSkip';
 export const STORAGE_KEY_HISTORY = 'local:history';
 
 export const CACHE_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours.
+
+// YouTube AI label lookup (youtube.com InnerTube `next`).
+export const STORAGE_KEY_YT_AI_LABEL_CACHE = 'local:ytAiLabelCache';
+export const STORAGE_KEY_YT_INNERTUBE_CONFIG = 'local:ytInnertubeConfig';
+export const STORAGE_KEY_YT_INNERTUBE_CONFIG_FAILED_AT = 'local:ytInnertubeConfigFailedAt';
+export const YT_AI_LABEL_TTL_LABELLED_MS = 30 * 24 * 60 * 60 * 1000; // 30 days.
+export const YT_AI_LABEL_TTL_UNLABELLED_MS = 24 * 60 * 60 * 1000; // 1 day; labels may be added later.
+export const YT_AI_LABEL_CACHE_MAX = 2000;
+export const YT_AI_LABEL_TIMEOUT_MS = 5000; // Whole lookup, all requests included.
+export const YT_INNERTUBE_CONFIG_RETRY_MS = 60 * 60 * 1000; // Pause after youtube.com gave no config.
