@@ -74,6 +74,10 @@ the manifest permissions and hosts, `web-ext lint`, `zip:firefox`, `yarn screens
   `@typescript-eslint/consistent-type-imports`. Without that, Vite kept imports such as `Component` from
   `solid-js` at runtime, and the screenshots harness rendered a blank popup. `getSongInfo` in `content.ts`
   handles possibly-undefined indexes (behaviour unchanged). Requires Node `>=22`.
+  - Found after the upgrade, in the Nix CI run: WXT 0.21 applies `zip.excludeSources` on top of
+    `zip.includeSources`, so the config's `excludeSources: ['**']` left the Firefox **sources zip** (uploaded to
+    AMO for review) with only `.gitignore` and `.prettierrc`. Removed that line, and the sources zip has
+    57 files again. The local check now also checks the sources zip contents.
 - **Vite 7 → 8.4.2** (`b2c2fd7`). Removed the `vite ^7.3.8` resolution. The build now uses Rolldown.
 - **web-ext 9 → 10.9.0** (`e79d815`). Its dependencies are already patched, so the whole `resolutions` block
   was removed. That also removed the last `yauzl` 2 copy: `addons-linter` now reads the packed Firefox zip
@@ -84,8 +88,9 @@ the manifest permissions and hosts, `web-ext lint`, `zip:firefox`, `yarn screens
   Node `>=22.22.1`.
 - **TypeScript 5.9 → 6.0.3** (`1aeed7f`), kept at `~6.0.3`, see item 3.
 - OSV: 4 packages with advisories → 1 (`minimatch`, item 3).
-- Not tested: the Nix/CI run for these commits (CI uses Node 24.13, which meets every engine requirement above),
-  and loading the extension in a browser on music.youtube.com.
+- Nix CI run (container, as before) on `6108362`: `yarn install` (lockfile unchanged), both zips and `tsc`
+  pass on Node 24.13. That run found the empty sources zip above.
+- Not tested: loading the extension in a browser on music.youtube.com.
 
 ### Puppeteer 24 → 26 (2026-12-08)
 

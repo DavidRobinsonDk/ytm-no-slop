@@ -42,7 +42,8 @@ export default defineConfig({
     firefoxArgs: ['-profile', './.wxt/firefox-profile'],
   },
   zip: {
-    excludeSources: ['**'],
+    // WXT >=0.21 treats includeSources as the allow-list and applies excludeSources on top of it,
+    // so excluding '**' here would leave the sources zip empty.
     includeSources: [
       'entrypoints/**',
       'public/**',
