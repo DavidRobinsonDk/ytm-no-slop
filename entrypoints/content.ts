@@ -2,6 +2,9 @@ import {
   type CheckSongResponse,
   type CheckSongRequest,
   type CheckYouTubeAiLabelRequest,
+  type FetchYouTubeNextRequest,
+  type ProxiedFailure,
+  type ProxiedResponse,
   type BlockArtistRequest,
   type BlockSongRequest,
   MessageType,
@@ -10,6 +13,11 @@ import {
 } from '@/utils/types';
 import { STORAGE_KEY_AUTO_SKIP, STORAGE_KEY_HISTORY, HISTORY_LIMIT } from '@/utils/constants';
 import { createSettledVideoId } from '@/utils/settled-video-id';
+import { isAllowedNextUrl } from '@/utils/tab-fetch';
+
+// Firefox content-script globals: `content` is the page's window, `cloneInto` hands it an object.
+declare const content: { fetch: typeof fetch };
+declare function cloneInto<T>(obj: T, target: object): T;
 
 type SongInfo = {
   title: string;
@@ -423,6 +431,55 @@ async function pollYouTubeAiLabel() {
   }
 }
 
+/**
+ * Makes the youtube.com `next` request for the background script, from this page: youtube.com
+ * refused it from the extension's own origin (seen in Firefox). No cookies, as before.
+ */
+async function fetchNextAsPage(url: string, body: string): Promise<ProxiedResponse> {
+  const init: RequestInit = {
+    method: 'POST',
+    credentials: 'omit',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+  };
+  // Chrome sends a content script's fetch as the page. Firefox sends it as the extension, unless it
+  // goes through the page's own fetch.
+  const res = import.meta.env.FIREFOX
+    ? await content.fetch(url, cloneInto(init, window))
+    : await fetch(url, init);
+  return {
+    status: res.status,
+    contentType: res.headers.get('content-type'),
+    body: await res.text(),
+  };
+}
+
+function listenForNextRequests() {
+  browser.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+    const msg = message as Partial<FetchYouTubeNextRequest> | null;
+    if (msg?.type !== MessageType.FETCH_YOUTUBE_NEXT) return false;
+    if (
+      sender.id !== browser.runtime.id ||
+      typeof msg.url !== 'string' ||
+      !isAllowedNextUrl(msg.url) ||
+      typeof msg.body !== 'string'
+    ) {
+      sendResponse(undefined);
+      return false;
+    }
+    fetchNextAsPage(msg.url, msg.body).then(sendResponse, (e: unknown) => {
+      const name = (e as { name?: unknown } | null)?.name;
+      console.debug('[YTM No Slop] youtube.com next request failed:', name, e);
+      // A network or CORS failure is a TypeError, and is also how a block looks from here: Google's
+      // block page has no CORS headers. Anything else (an abort as the tab unloads, say) is just no
+      // answer. By name, since in Firefox the error comes from the page's compartment.
+      const failure: ProxiedFailure = { error: 'network' };
+      sendResponse(name === 'TypeError' ? failure : undefined);
+    });
+    return true;
+  });
+}
+
 const BAN_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 4px;"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>`;
 
 function createButton(text: string, onClick: () => void): HTMLButtonElement {
@@ -570,6 +627,7 @@ function init() {
 export default defineContentScript({
   matches: ['https://music.youtube.com/*'],
   main() {
+    listenForNextRequests();
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', init);
     } else {

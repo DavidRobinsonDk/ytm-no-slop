@@ -20,6 +20,7 @@ import {
 } from '@/utils/constants';
 import { trackMatches } from '@/utils/youtube-ai-label';
 import { createYouTubeAiLabelLookup } from '@/utils/youtube-ai-label-lookup';
+import { createTabFetch } from '@/utils/tab-fetch';
 
 const GITHUB_URL =
   'https://raw.githubusercontent.com/xoundbyte/soul-over-ai/refs/heads/main/dist/artists.json';
@@ -225,11 +226,18 @@ export default defineBackground(() => {
     videoId: string,
     title: string,
     artistName: string,
+    sender: Browser.runtime.MessageSender,
   ): Promise<CheckSongResponse> {
-    if (!isAutoSkipEnabled || !/^[\w-]{11}$/.test(videoId)) {
+    const tabId = sender.tab?.id;
+    if (!isAutoSkipEnabled || !/^[\w-]{11}$/.test(videoId) || tabId === undefined) {
       return {};
     }
-    const result = await lookUpYouTubeAiLabel(videoId);
+    // youtube.com refused the `next` request from the extension's own origin (seen in Firefox), so
+    // the asking tab makes it.
+    const fetchNext = createTabFetch((request) =>
+      browser.tabs.sendMessage(tabId, request, { frameId: sender.frameId ?? 0 }),
+    );
+    const result = await lookUpYouTubeAiLabel(videoId, fetchNext);
     if (!result.labelled) {
       return {};
     }
@@ -253,7 +261,7 @@ export default defineBackground(() => {
     return JSON.stringify(item);
   };
 
-  browser.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
+  browser.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
     // We use an async wrapper to handle the message and return true to indicate we'll reply asynchronously.
     const handle = async () => {
       const msg = message as Message;
@@ -262,7 +270,7 @@ export default defineBackground(() => {
           return checkSong(msg.title, msg.artistName, msg.artistId, msg.canonicalArtistId);
 
         case MessageType.CHECK_YOUTUBE_AI_LABEL:
-          return checkYouTubeAiLabel(msg.videoId, msg.title, msg.artistName);
+          return checkYouTubeAiLabel(msg.videoId, msg.title, msg.artistName, sender);
 
         case MessageType.REFRESH_AI_DB:
           await fetchAndCacheRemote();

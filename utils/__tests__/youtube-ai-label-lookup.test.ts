@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   STORAGE_KEY_YT_AI_LABEL_CACHE,
+  STORAGE_KEY_YT_AI_LABEL_PAUSED_AT,
   STORAGE_KEY_YT_INNERTUBE_CONFIG,
   YT_AI_LABEL_CACHE_MAX,
 } from '../constants';
@@ -12,11 +13,12 @@ import {
   type LookupDeps,
   createYouTubeAiLabelLookup as createFullLookup,
 } from '../youtube-ai-label-lookup';
+import { NextRefusedError } from '../tab-fetch';
 
 /** Most tests only care whether the video is labelled. */
 function createYouTubeAiLabelLookup(deps: LookupDeps) {
   const lookup = createFullLookup(deps);
-  return async (videoId: string) => (await lookup(videoId)).labelled;
+  return async (videoId: string) => (await lookup(videoId, deps.fetch)).labelled;
 }
 
 const HOUR = 60 * 60 * 1000;
@@ -303,12 +305,12 @@ test('a labelled result carries the video title, also from the cache', async () 
   const store = new MemoryStore();
   const { fetch, calls } = fakeFetch(LABELLED);
   const lookup = createFullLookup({ fetch, store, now: () => 0 });
-  assert.deepEqual(await lookup('ZKyeAdWFhV4'), {
+  assert.deepEqual(await lookup('ZKyeAdWFhV4', fetch), {
     labelled: true,
     title: 'Example track',
     owner: 'Example Artist - Topic',
   });
-  assert.deepEqual(await lookup('ZKyeAdWFhV4'), {
+  assert.deepEqual(await lookup('ZKyeAdWFhV4', fetch), {
     labelled: true,
     title: 'Example track',
     owner: 'Example Artist - Topic',
@@ -323,7 +325,7 @@ test('a cached label without a title is looked up again', async () => {
   });
   const { fetch, calls } = fakeFetch(LABELLED);
   const lookup = createFullLookup({ fetch, store, now: () => 1000 });
-  assert.deepEqual(await lookup('ZKyeAdWFhV4'), {
+  assert.deepEqual(await lookup('ZKyeAdWFhV4', fetch), {
     labelled: true,
     title: 'Example track',
     owner: 'Example Artist - Topic',
@@ -335,7 +337,11 @@ test('a failed lookup has no title', async () => {
   const store = new MemoryStore();
   const { fetch } = fakeFetch(() => Promise.reject(new TypeError('NetworkError')));
   const lookup = createFullLookup({ fetch, store, now: () => 0 });
-  assert.deepEqual(await lookup('ZKyeAdWFhV4'), { labelled: false, title: null, owner: null });
+  assert.deepEqual(await lookup('ZKyeAdWFhV4', fetch), {
+    labelled: false,
+    title: null,
+    owner: null,
+  });
 });
 
 test('a cached label without the channel is looked up again', async () => {
@@ -345,6 +351,119 @@ test('a cached label without the channel is looked up again', async () => {
   });
   const { fetch, calls } = fakeFetch(LABELLED);
   const lookup = createFullLookup({ fetch, store, now: () => 1000 });
-  assert.equal((await lookup('ZKyeAdWFhV4')).owner, 'Example Artist - Topic');
+  assert.equal((await lookup('ZKyeAdWFhV4', fetch)).owner, 'Example Artist - Topic');
   assert.equal(nextCalls(calls).length, 1);
+});
+
+test('next goes through the fetch the caller passes, the homepage through deps.fetch', async () => {
+  const store = new MemoryStore();
+  const home = fakeFetch(() => Promise.reject(new Error('next must not use deps.fetch')));
+  const page = fakeFetch(LABELLED);
+  const lookup = createFullLookup({ fetch: home.fetch, store, now: () => 0 });
+  assert.equal((await lookup('ZKyeAdWFhV4', page.fetch)).labelled, true);
+  assert.deepEqual(
+    home.calls.map((c) => c.url),
+    ['https://www.youtube.com/'],
+  );
+  assert.equal(page.calls.length, 1);
+  assert.equal(nextCalls(page.calls).length, 1);
+});
+
+const BLOCK_PAGE = () =>
+  Promise.resolve(
+    new Response('<html><h1>We&#39;re sorry...</h1></html>', {
+      status: 403,
+      headers: { 'Content-Type': 'text/html; charset=UTF-8' },
+    }),
+  );
+
+test('a Google block page → no key refresh, no retry, lookups paused for an hour', async () => {
+  const { store, clock, calls, lookup } = setup(BLOCK_PAGE);
+  assert.equal(await lookup('aaaaaaaaaaa'), false);
+  assert.deepEqual(
+    calls.map((c) => (c.url === 'https://www.youtube.com/' ? 'home' : 'next')),
+    ['home', 'next'],
+  );
+  assert.equal(store.data.get(STORAGE_KEY_YT_AI_LABEL_PAUSED_AT), clock.now);
+  assert.deepEqual(store.cache(), {});
+
+  clock.now += 59 * 60 * 1000;
+  assert.equal(await lookup('bbbbbbbbbbb'), false);
+  assert.equal(calls.length, 2);
+
+  clock.now += 2 * 60 * 1000;
+  assert.equal(await lookup('bbbbbbbbbbb'), false);
+  assert.equal(nextCalls(calls).length, 2);
+});
+
+test('429 → no retry, lookups paused', async () => {
+  const { store, calls, lookup } = setup(() =>
+    Promise.resolve(new Response('{}', { status: 429 })),
+  );
+  assert.equal(await lookup('aaaaaaaaaaa'), false);
+  assert.equal(nextCalls(calls).length, 1);
+  assert.notEqual(store.data.get(STORAGE_KEY_YT_AI_LABEL_PAUSED_AT), undefined);
+  assert.equal(await lookup('bbbbbbbbbbb'), false);
+  assert.equal(nextCalls(calls).length, 1);
+});
+
+test('a next request the page could not make → no retry, lookups paused', async () => {
+  const { store, calls, lookup } = setup(() => Promise.reject(new NextRefusedError('network')));
+  assert.equal(await lookup('aaaaaaaaaaa'), false);
+  assert.equal(nextCalls(calls).length, 1);
+  assert.notEqual(store.data.get(STORAGE_KEY_YT_AI_LABEL_PAUSED_AT), undefined);
+  assert.equal(await lookup('bbbbbbbbbbb'), false);
+  assert.equal(nextCalls(calls).length, 1);
+});
+
+test('a JSON 403 is a stale key, not a block: refresh and retry, no pause', async () => {
+  let n = 0;
+  const { store, calls, lookup } = setup(() =>
+    Promise.resolve(
+      n++ === 0
+        ? new Response('{"error":{"code":403}}', {
+            status: 403,
+            headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+          })
+        : new Response(LABELLED),
+    ),
+  );
+  assert.equal(await lookup('ZKyeAdWFhV4'), true);
+  assert.equal(nextCalls(calls).length, 2);
+  assert.equal(store.data.get(STORAGE_KEY_YT_AI_LABEL_PAUSED_AT), undefined);
+});
+
+test('the HTML check ignores case', async () => {
+  const { store, calls, lookup } = setup(() =>
+    Promise.resolve(
+      new Response('<html>', { status: 403, headers: { 'Content-Type': 'Text/HTML' } }),
+    ),
+  );
+  assert.equal(await lookup('aaaaaaaaaaa'), false);
+  assert.equal(nextCalls(calls).length, 1);
+  assert.notEqual(store.data.get(STORAGE_KEY_YT_AI_LABEL_PAUSED_AT), undefined);
+});
+
+test('another next failure (the tab closed, say) does not pause lookups', async () => {
+  const { store, calls, lookup } = setup(() =>
+    Promise.reject(new Error('Receiving end does not exist')),
+  );
+  assert.equal(await lookup('aaaaaaaaaaa'), false);
+  assert.equal(store.data.get(STORAGE_KEY_YT_AI_LABEL_PAUSED_AT), undefined);
+  assert.equal(await lookup('bbbbbbbbbbb'), false);
+  assert.equal(nextCalls(calls).length, 2);
+});
+
+test('a refused request on the stale-key retry also pauses lookups', async () => {
+  let n = 0;
+  const { store, calls, lookup } = setup(() =>
+    n++ === 0
+      ? Promise.resolve(
+          new Response('{}', { status: 403, headers: { 'Content-Type': 'application/json' } }),
+        )
+      : Promise.reject(new NextRefusedError('network')),
+  );
+  assert.equal(await lookup('aaaaaaaaaaa'), false);
+  assert.equal(nextCalls(calls).length, 2);
+  assert.notEqual(store.data.get(STORAGE_KEY_YT_AI_LABEL_PAUSED_AT), undefined);
 });

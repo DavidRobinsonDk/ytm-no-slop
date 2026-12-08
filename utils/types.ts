@@ -32,6 +32,7 @@ export enum MessageType {
   REMOVE_ITEM = 'REMOVE_ITEM',
   REFRESH_AI_DB = 'REFRESH_AI_DB',
   CHECK_YOUTUBE_AI_LABEL = 'CHECK_YOUTUBE_AI_LABEL',
+  FETCH_YOUTUBE_NEXT = 'FETCH_YOUTUBE_NEXT',
 }
 
 export interface CheckSongRequest {
@@ -48,6 +49,28 @@ export interface CheckYouTubeAiLabelRequest {
   /** The title and artist YouTube Music shows for it, to confirm the pairing. */
   title: string;
   artistName: string;
+}
+
+/**
+ * Background to content script: make the youtube.com `next` request from the YouTube Music page.
+ * youtube.com refused it from the extension's own origin as automated traffic (seen in Firefox).
+ */
+export interface FetchYouTubeNextRequest {
+  type: MessageType.FETCH_YOUTUBE_NEXT;
+  url: string;
+  body: string;
+}
+
+/** The content script's answer to a FetchYouTubeNextRequest. */
+export interface ProxiedResponse {
+  status: number;
+  contentType: string | null;
+  body: string;
+}
+
+/** The content script's answer when the page's request failed without a readable response. */
+export interface ProxiedFailure {
+  error: 'network';
 }
 
 export enum SkipSource {

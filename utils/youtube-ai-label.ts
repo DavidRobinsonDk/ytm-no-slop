@@ -1,5 +1,6 @@
 // Detects YouTube's "AI" disclosure in a youtube.com (WEB client) InnerTube `next` response.
-// YouTube Music's own responses don't carry it, so the background script asks youtube.com.
+// YouTube Music's own responses don't carry it, so the extension asks youtube.com, through the
+// YouTube Music tab.
 
 export interface InnertubeConfig {
   apiKey: string;
