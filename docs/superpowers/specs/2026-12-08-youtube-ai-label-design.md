@@ -1,6 +1,20 @@
 # YouTube AI label as a skip reason: design
 
-Date: 2026-12-08. Branch: `features/ai_flag`. Status: awaiting approval.
+Date: 2026-12-08. Branch: `features/ai_flag`. Status: approved, implemented.
+
+> **Changed during implementation (code review).** Where this document and the code differ, the code and
+> `TRACKING.md` are current:
+>
+> - The label check doesn't run inside `checkSong`. The content script sends a separate
+>   `CHECK_YOUTUBE_AI_LABEL` message once the track's title and the URL's video ID have settled together (see
+>   `utils/settled-video-id.ts`), and `CHECK_SONG` carries no video ID.
+> - There's no fallback to a hardcoded API key: the key is always read from youtube.com.
+> - Detection only looks at the video's own title badges and its description panels, not related videos.
+> - A labelled video is only skipped if its title and channel on youtube.com match the title and artist
+>   YouTube Music shows.
+> - The `next` request goes out from the YouTube Music tab, not the background script: in Firefox, youtube.com
+>   answered it from the extension's own origin with Google's "automated queries" page. A block pauses lookups
+>   for an hour.
 
 ## Intent
 

@@ -4,11 +4,13 @@
 
 An open-source browser extension (Chrome, Firefox) for YouTube Music that blocks AI slop artists and songs.
 
-This extension works locally, with the exception of regularly downloading a crowd-sourced database of AI slop artists, per [Acknowledgements](#acknowledgements).
+This extension works locally, with two exceptions: it regularly downloads a crowd-sourced database of AI slop artists, per [Acknowledgements](#acknowledgements), and it asks youtube.com whether a playing track carries YouTube's AI label (sending that track's video ID, while Auto-skip is on).
 
 ## What does this extension do?
 
 The extension observes when a track starts playing on YouTube Music and checks if the artist or song title matches any entries in the local database of AI slop artists. If a match is found, the track is both disliked and skipped. Disliking is important to “train” the YouTube Music algorithm to play less of this type of music, such that it should hopefully stop adding it to your automatic playlists.
+
+It also skips tracks that YouTube itself labels as AI. YouTube Music doesn't show this label, so the extension looks it up on youtube.com and caches the result.
 
 In addition to the automatic, crowd-sourced database (“AI DB”), you can also add your own custom entries to the database via the extension's popup:
 
