@@ -1,10 +1,10 @@
 import {
-  CheckSongResponse,
-  CheckSongRequest,
-  BlockArtistRequest,
-  BlockSongRequest,
+  type CheckSongResponse,
+  type CheckSongRequest,
+  type BlockArtistRequest,
+  type BlockSongRequest,
   MessageType,
-  HistoryItem,
+  type HistoryItem,
   SkipSource,
 } from '@/utils/types';
 import { STORAGE_KEY_AUTO_SKIP, STORAGE_KEY_HISTORY, HISTORY_LIMIT } from '@/utils/constants';
@@ -91,26 +91,20 @@ function getSongInfo(): SongInfo | null {
   let artistName = '';
   let artistId: string | null = null;
 
-  const links = bylineEl.querySelectorAll('a[href*="channel/"]');
-  if (links.length > 0) {
-    // TODO: Handle multiple artists.
-    const link = links[0];
+  // TODO: Handle multiple artists.
+  const link = bylineEl.querySelector('a[href*="channel/"]');
+  if (link) {
     const href = link.getAttribute('href');
     if (href) {
       const match = href.match(/channel\/(UC[\w-]+)/);
-      if (match) artistId = match[1];
+      if (match) artistId = match[1] ?? null;
     }
     artistName = link.textContent?.trim() || '';
   }
 
   if (!artistName) {
     const rawText = bylineEl.textContent?.trim() || '';
-    const parts = rawText.split(' • ');
-    if (parts.length > 0) {
-      artistName = parts[0].trim();
-    } else {
-      artistName = rawText;
-    }
+    artistName = (rawText.split(' • ')[0] ?? rawText).trim();
   }
 
   return { title, artistName, artistId, canonicalArtistId: null };

@@ -1,5 +1,5 @@
-import { Component, createSignal } from 'solid-js';
-import { TabType } from '@/utils/constants';
+import { type Component, createSignal } from 'solid-js';
+import { type TabType } from '@/utils/constants';
 
 interface ControlPanelProps {
   onAdd: (value: string) => void;
@@ -22,15 +22,17 @@ export const ControlPanel: Component<ControlPanelProps> = (props) => {
 
   return (
     <div class="input-group" id="input-area">
-      <input 
-        type="text" 
-        id="input" 
+      <input
+        type="text"
+        id="input"
         placeholder={`Add to ${props.currentTab}...`}
         value={inputValue()}
         onInput={(e) => setInputValue(e.currentTarget.value)}
         onKeyPress={handleKeyPress}
       />
-      <button id="add" onClick={handleAdd}>ADD</button>
+      <button id="add" onClick={handleAdd}>
+        ADD
+      </button>
     </div>
   );
 };

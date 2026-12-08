@@ -1,5 +1,5 @@
 import {
-  Component,
+  type Component,
   createSignal,
   createEffect,
   untrack,
@@ -14,13 +14,13 @@ import { Tabs } from './components/Tabs';
 import { ControlPanel } from './components/ControlPanel';
 import { BlockList } from './components/BlockList';
 import {
-  BlockedSong,
-  BlockedArtist,
-  AddItemRequest,
-  RemoveItemRequest,
-  RefreshAiDbRequest,
+  type BlockedSong,
+  type BlockedArtist,
+  type AddItemRequest,
+  type RemoveItemRequest,
+  type RefreshAiDbRequest,
   MessageType,
-  BlockList as BlockListType,
+  type BlockList as BlockListType,
 } from '@/utils/types';
 import { ExportIcon, ImportIcon, ClearIcon } from './components/Icons';
 import {
@@ -35,7 +35,7 @@ import {
   STORAGE_KEY_AI_DB,
   STORAGE_KEY_AUTO_SKIP,
   STORAGE_KEY_HISTORY,
-  TabType,
+  type TabType,
 } from '@/utils/constants';
 import { HistoryList } from './components/HistoryList';
 import packageJson from '@/package.json';

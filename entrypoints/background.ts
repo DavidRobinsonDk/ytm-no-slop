@@ -1,10 +1,10 @@
 import {
-  BlockedSong,
-  BlockedArtist,
-  Message,
-  CheckSongResponse,
+  type BlockedSong,
+  type BlockedArtist,
+  type Message,
+  type CheckSongResponse,
   MessageType,
-  BlockList,
+  type BlockList,
   SkipSource,
 } from '@/utils/types';
 import {

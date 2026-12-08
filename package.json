@@ -37,7 +37,7 @@
     "vite": "^7.3.1",
     "vite-plugin-solid": "^2.11.10",
     "web-ext": "^9.2.0",
-    "wxt": "^0.20.6"
+    "wxt": "^0.21.5"
   },
   "resolutions": {
     "vite": "^7.3.8",

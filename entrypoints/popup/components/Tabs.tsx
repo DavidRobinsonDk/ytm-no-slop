@@ -1,6 +1,6 @@
-import { Component } from 'solid-js';
+import { type Component } from 'solid-js';
 import { TAB_KEYWORDS, TAB_SONGS, TAB_ARTISTS, TAB_AI_DB, TAB_HISTORY } from '@/utils/constants';
-import { TabsProps } from '@/utils/types';
+import { type TabsProps } from '@/utils/types';
 
 export const Tabs: Component<TabsProps> = (props) => {
   return (

@@ -1,4 +1,4 @@
-import { TabType } from './constants';
+import { type TabType } from './constants';
 
 export interface BlockedSong {
   title: string;

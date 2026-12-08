@@ -1,5 +1,5 @@
-import { Component, For, Show, createSignal, onCleanup } from 'solid-js';
-import { HistoryItem, SkipReason, SkipSource } from '@/utils/types';
+import { type Component, For, Show, createSignal, onCleanup } from 'solid-js';
+import { type HistoryItem, type SkipReason, SkipSource } from '@/utils/types';
 import { HISTORY_LIMIT } from '@/utils/constants';
 
 interface HistoryListProps {

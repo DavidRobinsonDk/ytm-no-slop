@@ -1,7 +1,7 @@
-import { Component, For, Show } from 'solid-js';
-import { BlockedSong, BlockedArtist } from '@/utils/types';
+import { type Component, For, Show } from 'solid-js';
+import { type BlockedSong, type BlockedArtist } from '@/utils/types';
 import { ReloadIcon, DeleteIcon, ExternalIcon } from './Icons';
-import { TAB_AI_DB, TabType, TAB_KEYWORDS, TAB_SONGS, TAB_ARTISTS } from '@/utils/constants';
+import { TAB_AI_DB, type TabType, TAB_KEYWORDS, TAB_SONGS, TAB_ARTISTS } from '@/utils/constants';
 
 interface BlockListProps {
   items: (string | BlockedSong | BlockedArtist)[];

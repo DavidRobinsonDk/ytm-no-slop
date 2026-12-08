@@ -26,6 +26,8 @@ export default defineConfig([
   {
     rules: {
       'no-empty-pattern': 'off',
+      // WXT's tsconfig enables verbatimModuleSyntax, so type-only imports must be marked.
+      '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }],
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unused-vars': [
         'error',
