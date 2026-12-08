@@ -9,7 +9,7 @@ These are functional and housekeeping issues, not security issues.
 
 - **Where:** `entrypoints/content.ts:62` (`maybeGetCanonicalArtistId`)
 - **Problem:** `(window as any).wrappedJSObject.ytcfg` uses `wrappedJSObject`, which only exists in Firefox.
-  On Chrome it is `undefined`, so the line throws. The call at `content.ts:329` is outside the `try` block,
+  On Chrome it is `undefined`, so the line throws. The call at `content.ts:323` is outside the `try` block,
   so `checkAndSkip()` probably stops before it asks the background script about the song. That means
   auto-skip may not run on Chrome for any song that has an artist ID.
 - **Introduced in:** `faf96d9` ("Implement canonical artist ID discovery for improved blocking accuracy.")
@@ -32,42 +32,60 @@ These are functional and housekeeping issues, not security issues.
 - **Fix:** before publishing, change the add-on ID and homepage, and set up our own
   `FIREFOX_JWT_ISSUER` / `FIREFOX_JWT_SECRET` repository secrets.
 
-### 3. Remaining dependency advisories (build tools only)
+### 3. Remaining dependency advisories and blocked upgrades
 
-After the lockfile refresh and the Puppeteer 26 upgrade (see Done), 3 packages still have open OSV
-advisories. Fixing them needs a new major version, or no fix has been published yet. None of them ship in the
-extension.
+After the upgrades in Done, the OSV scan of `yarn.lock` shows one package with open advisories. It is a build
+tool and is not shipped in the extension:
 
-| Package          | Pulled in by                  | Worst    | Needs                               |
-| ---------------- | ----------------------------- | -------- | ----------------------------------- |
-| `adm-zip@0.5.18` | `web-ext` → `firefox-profile` | High     | 0.6.x (one advisory has no fix yet) |
-| `uuid@8.3.2`     | `web-ext` → `node-notifier`   | Moderate | 11.x+                               |
-| `esbuild@0.27.7` | `tsx`, `vite`, `wxt`          | Low      | 0.28.x                              |
+| Package            | Pulled in by             | Worst    | Needs                                    |
+| ------------------ | ------------------------ | -------- | ---------------------------------------- |
+| `minimatch@10.2.6` | `web-ext` → `multimatch` | Moderate | 11.x (`multimatch` 8 requires `^10.2.2`) |
 
-These should clear up when the parent tools move to their next major version. Candidates for later:
+Every other dependency is on its latest major version except these two, which are blocked:
 
-- `web-ext` 10
-- `wxt` 0.21
-- `vite` 8 (currently held back by `resolutions`, see Done)
-- `typescript` 7, `eslint` 10 and `solid-js` 2
-
-Do them one at a time, starting with `wxt`.
+- **TypeScript 7** (the native Go port): `typescript-eslint` 8.75 supports TypeScript `>=4.8.4 <6.1.0`, so the
+  project is on `~6.0.3`. Revisit when `typescript-eslint` supports TypeScript 7.
+- **Solid 2** (`solid-js` 2.0.0, released 2026-11-17): only the prerelease `vite-plugin-solid` 3.0.0-next.x
+  supports it. `@wxt-dev/module-solid` 1.1.4 still uses `vite-plugin-solid` 2, which requires `solid-js ^1.7.2`.
+  Solid 2 also reworks the reactivity APIs the popup uses (`createStore`, `createEffect`, `on`, `untrack`), so
+  it changes shipped code. Plan it as its own task once `@wxt-dev/module-solid` supports it.
 
 ### 4. `web-ext lint` warning on `innerHTML`
 
-`content.ts:361` sets `btn.innerHTML` (a fixed SVG plus fixed label text, so it is safe today). Mozilla's
+`content.ts:355` sets `btn.innerHTML` (a fixed SVG plus fixed label text, so it is safe today). Mozilla's
 linter flags it as `UNSAFE_VAR_ASSIGNMENT`, and AMO review may ask about it. Building the SVG and label with
 DOM APIs would clear the warning.
 
-### 5. `yauzl` 2 can silently stop unzipping on Node 26
+### 5. Prettier formatting not applied to `.github/workflows/ci.yml`
 
-On Node 26, `yauzl` 2.x stops partway through a zip, and Node exits with code 0 and no error. This broke
-Puppeteer's browser download until the upgrade to Puppeteer 26 (see Done). `addons-linter` (used by `web-ext`)
-still pins `yauzl@2.10.0`. `web-ext lint` on the unpacked `.output/firefox-mv2` folder works, but anything
-that reads a packed `.zip` on Node 26 (for example linting or signing the zip) may hit the same bug. If it does,
-run that step with Node 24: `fnm exec --using 24.18.0 …`. CI runs Node 24, so it is not affected.
+The upstream `ci.yml` does not match Prettier's style. It was already like that when the fork was cloned, and
+`prettier --check .` fails on it. lint-staged only formats staged files, so it stays as is until someone edits
+it. `ControlPanel.tsx` had the same issue and was formatted when the WXT 0.21 upgrade touched it.
 
 ## Done
+
+### Remaining major upgrades (2026-12-08)
+
+Each was one commit, checked with `tsc`, ESLint, Prettier (files changed on the branch), both browser builds,
+the manifest permissions and hosts, `web-ext lint`, `zip:firefox`, `yarn screenshots` and an OSV scan.
+
+- **WXT 0.20 → 0.21.5** (`050aaa3`). Its generated tsconfig turns on `verbatimModuleSyntax` and
+  `noUncheckedIndexedAccess`. Type-only imports now use inline `type`, enforced by
+  `@typescript-eslint/consistent-type-imports`. Without that, Vite kept imports such as `Component` from
+  `solid-js` at runtime, and the screenshots harness rendered a blank popup. `getSongInfo` in `content.ts`
+  handles possibly-undefined indexes (behaviour unchanged). Requires Node `>=22`.
+- **Vite 7 → 8.4.2** (`b2c2fd7`). Removed the `vite ^7.3.8` resolution. The build now uses Rolldown.
+- **web-ext 9 → 10.9.0** (`e79d815`). Its dependencies are already patched, so the whole `resolutions` block
+  was removed. That also removed the last `yauzl` 2 copy: `addons-linter` now reads the packed Firefox zip
+  correctly on Node 26. That closes the old item 5, the Node 26 unzip bug.
+- **ESLint 10.16, eslint-plugin-solid 0.20.1, lint-staged 17.7, typescript-eslint 8.75** (`eac535c`).
+  `@eslint/js` and `globals` are now direct devDependencies. `eslint.config.js` imports them, but they were only
+  present through ESLint 9. Fixed one `no-useless-assignment` hit in `background.ts`. lint-staged 17 requires
+  Node `>=22.22.1`.
+- **TypeScript 5.9 → 6.0.3** (`1aeed7f`), kept at `~6.0.3`, see item 3.
+- OSV: 4 packages with advisories → 1 (`minimatch`, item 3).
+- Not tested: the Nix/CI run for these commits (CI uses Node 24.13, which meets every engine requirement above),
+  and loading the extension in a browser on music.youtube.com.
 
 ### Puppeteer 24 → 26 (2026-12-08)
 
