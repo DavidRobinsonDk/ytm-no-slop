@@ -14,7 +14,6 @@ export default defineConfig({
       '128': '/icon-light-128.png',
     },
     browser_action: {
-      // @ts-expect-error TS2353: https://github.com/wxt-dev/wxt/issues/1120
       theme_icons: [
         { light: '/icon-light-16.png', dark: '/icon-dark-16.png', size: 16 },
         { light: '/icon-light-32.png', dark: '/icon-dark-32.png', size: 32 },
@@ -31,7 +30,6 @@ export default defineConfig({
     browser_specific_settings: {
       gecko: {
         id: 'ytm-no-slop@zopi.eu',
-        // @ts-expect-error TS2353: https://github.com/wxt-dev/wxt/issues/1975
         data_collection_permissions: {
           required: ['none'],
         },
