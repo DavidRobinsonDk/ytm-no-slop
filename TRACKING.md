@@ -62,7 +62,34 @@ Do them one at a time, starting with `wxt`.
 linter flags it as `UNSAFE_VAR_ASSIGNMENT`, and AMO review may ask about it. Building the SVG and label with
 DOM APIs would clear the warning.
 
+### 5. Puppeteer can't unpack its browsers on Node 26
+
+On Node 26, `extract-zip@2.0.1` (through `yauzl` 2.x) stops partway through a zip, and Node exits with code 0
+and no error. Puppeteer's browser download therefore leaves `~/.cache/puppeteer/chrome*/win64-*` half-unpacked
+(no `chrome.exe`). Its install step and `puppeteer browsers install` appear to succeed, and launching later
+fails with "Could not find Chrome". The same zip unpacks fine on Node 24.
+
+- **Workaround used (2026-12-08):** delete the half-unpacked `chrome` and `chrome-headless-shell` folders, then
+  run the install with Node 24 through fnm:
+  `fnm exec --using 24.18.0 node node_modules/puppeteer/install.mjs`.
+  Launching Chrome afterwards works on Node 26.
+- **Needs redoing** whenever a Puppeteer upgrade moves to a new Chrome version.
+- **Real fix:** a Puppeteer release that drops `extract-zip`/`yauzl` 2 (also listed in item 3), or a project
+  Node pin to 24 (for example `.node-version`, which fnm picks up).
+- `addons-linter` (used by `web-ext`) also depends on `yauzl@2.10.0`. `web-ext lint` on the unpacked
+  `.output/firefox-mv2` folder works, but anything that reads a packed `.zip` on Node 26 may hit the same bug.
+
 ## Done
+
+### Local toolchain set up on Windows (2026-12-08)
+
+- Installed yarn 1.22.22 globally with npm. Node 26 no longer ships `corepack`.
+- Pre-commit hook now runs `yarn lint-staged` instead of `npx lint-staged`. On Windows, npm 11 and 12 start
+  yarn-generated `.cmd` shims from the wrong folder (`%~dp0`), so `npx lint-staged` fails with
+  `MODULE_NOT_FOUND`.
+- Installed jq 1.8.2 (needed by the pre-push tag check). Updated FFmpeg 7.1.1 → 9.0.2 and npm 11.21.3 → 12.2.3.
+  Node 26.14.0 is the current LTS.
+- Installed Puppeteer's Chrome 148.0.7778.97 and chrome-headless-shell, using the Node 24 workaround in item 5.
 
 ### Lockfile refresh within current major versions (2026-12-08)
 
